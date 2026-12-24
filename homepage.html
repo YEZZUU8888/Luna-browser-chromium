@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Luna Browser</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    min-height: 100dvh; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 28px; padding: 32px 20px;
+    background: linear-gradient(180deg, #111827 0%, #1F2937 55%, #2b2118 130%);
+    color: #FDF6EC; font-family: system-ui, sans-serif; text-align: center;
+  }
+  .moon { font-size: 64px; line-height: 1; filter: drop-shadow(0 0 24px rgba(253,230,180,.45)); }
+  h1 { font-size: 30px; font-weight: 700; letter-spacing: .02em; }
+  p { color: #EADFC8; opacity: .85; font-size: 15px; max-width: 340px; line-height: 1.55; }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(130px, 160px)); gap: 12px; }
+  a {
+    display: block; padding: 16px 12px; border-radius: 16px; text-decoration: none;
+    background: rgba(253,246,236,.08); border: 1px solid rgba(234,223,200,.25);
+    color: #FDF6EC; font-size: 15px; font-weight: 600;
+  }
+  a:active { background: rgba(194,65,12,.35); }
+  small { color: #EADFC8; opacity: .55; font-size: 12px; }
+</style>
+</head>
+<body>
+  <div class="moon">🌙</div>
+  <div>
+    <h1>Luna Browser</h1>
+    <p>Browser Chromium kita. Luna bisa kerja di tab ini, extension Muse, uBlock, dan Dark Reader sudah terpasang dari awal.</p>
+  </div>
+  <nav class="grid">
+    <a href="https://mainichi.interesting-bat.workers.dev/">毎日 Mainichi</a>
+    <a href="https://kanji-harian-q9f2.interesting-bat.workers.dev/">Kanji Harian</a>
+    <a href="https://www.youtube.com/">YouTube</a>
+    <a href="https://x.com/">X</a>
+  </nav>
+  <small>Nembus Blokir (DoH) menyala dari awal — matikan di Pengaturan &gt; Privasi bila Wi-Fi bermasalah.</small>
+</body>
+</html>
