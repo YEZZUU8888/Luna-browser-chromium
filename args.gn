@@ -18,7 +18,7 @@ enable_reporting = false
 google_api_key = "x"
 google_default_client_id = "x"
 google_default_client_secret = "x"
-use_siso = true
+use_siso = false
 use_login_database_as_backend = true
 build_contextual_search = false
 dcheck_always_on = false
@@ -35,3 +35,9 @@ include_both_v8_snapshots_android_secondary_abi = false
 v8_enable_drumbrake = true
 v8_drumbrake_bounds_checks = true 
 generate_linker_map = true
+
+# Jalan 1 ccache antar-run: siso dimatikan (cc_wrapper hanya dihormati ninja),
+# ThinLTO+PGO dimatikan biar link muat di runner 4-core/16GB.
+cc_wrapper = "ccache"
+use_thin_lto = false
+chrome_pgo_phase = 0
