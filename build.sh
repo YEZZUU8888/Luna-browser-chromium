@@ -6,6 +6,10 @@ set -eE
 # Log Actions tidak bisa Luna baca tanpa admin; annotation ini jalan keluarnya.
 trap 'echo "::error::build gagal di $0 baris $LINENO perintah: $BASH_COMMAND"' ERR
 echo "::notice::VERSION=$VERSION"
+# git am patch Vanadium butuh identitas committer; workflow upstream Titanium
+# memasangnya, workflow kita terlewat (akar gagal build 24 Des 2026).
+git config --global user.name 'github-actions[bot]'
+git config --global user.email 'github-actions[bot]@users.noreply.github.com'
 set_keys
 install_deps
 sudo dpkg --add-architecture i386; sudo apt-get update; sudo apt-get install -y libgcc-s1:i386
