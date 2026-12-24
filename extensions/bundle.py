@@ -3,6 +3,8 @@ import os
 import shutil
 import struct
 import sys
+import time
+import urllib.error
 import urllib.request
 import zipfile
 
@@ -27,8 +29,33 @@ if not os.path.exists(build_path):
 
 crx = f"{name}.crx"
 path = os.path.join(folder, crx)
-urllib.request.urlretrieve(url, path)
-data = open(path, "rb").read()
+# clients2.google.com menolak request tanpa UA Chrome (balas 400/XML, bukan
+# redirect .crx) — penyebab gagal bundle run pertama 24 Des 2026.
+url = url.replace("acceptformat=crx2,crx3", "acceptformat=crx3,crx2")
+headers = {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                  "AppleWebKit/537.36 (KHTML, like Gecko) "
+                  "Chrome/159.0.0.0 Safari/537.36",
+    "Accept": "application/x-chrome-extension,*/*",
+}
+data = None
+for attempt in range(1, 4):
+    try:
+        req = urllib.request.Request(url, headers=headers)
+        with urllib.request.urlopen(req, timeout=120) as resp:
+            data = resp.read()
+            print(f"{crx}: HTTP {resp.status} final={resp.geturl()} "
+                  f"bytes={len(data)} magic={data[:4]!r}")
+        break
+    except (urllib.error.URLError, TimeoutError) as e:
+        print(f"{crx}: percobaan {attempt} gagal: {e}")
+        if attempt == 3:
+            raise
+        time.sleep(10 * attempt)
+if not data or data[:4] != b"Cr24":
+    sys.exit(f"{crx}: bukan file CRX (bytes={len(data or b'')}, "
+             f"awal={data[:200]!r}) — update service menolak request")
+open(path, "wb").write(data)
 header = data[12:12 + struct.unpack("<I", data[8:12])[0]]
 i = 0
 while i < len(header):
