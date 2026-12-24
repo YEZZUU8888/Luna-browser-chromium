@@ -2,7 +2,10 @@
 # Luna Browser Chromium: arm64 saja (Galaxy A07), tanpa armeabi/aab biar muat
 # waktu dan disk runner GitHub publik.
 source common.sh
-set -e
+set -eE
+# Log Actions tidak bisa Luna baca tanpa admin; annotation ini jalan keluarnya.
+trap 'echo "::error::build gagal di $0 baris $LINENO perintah: $BASH_COMMAND"' ERR
+echo "::notice::VERSION=$VERSION"
 set_keys
 install_deps
 sudo dpkg --add-architecture i386; sudo apt-get update; sudo apt-get install -y libgcc-s1:i386
