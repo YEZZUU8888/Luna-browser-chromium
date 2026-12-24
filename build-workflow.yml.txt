@@ -1,0 +1,102 @@
+name: build
+
+# Luna: push ke main atau manual. Jangan pull_request_target (secret keystore).
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Free disk space
+        run: |
+          df -h /
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/local/share/boost "$AGENT_TOOLSDIRECTORY" || true
+          sudo docker image prune --all --force || true
+          df -h /
+
+      - name: Fetch Vanadium (pengganti submodule)
+        run: |
+          git clone https://github.com/GrapheneOS/Vanadium.git vanadium
+          cd vanadium
+          git fetch --tags
+          git checkout $(git tag | sort -V | tail -n1)
+          git describe --tags
+
+      - name: Bundle extension bawaan (Muse, uBlock, Dark Reader)
+        run: |
+          crx_url() { echo "https://clients2.google.com/service/update2/crx?response=redirect&acceptformat=crx2,crx3&prodversion=159.0.8154.112&x=id%3D$1%26installsource%3Dondemand%26uc"; }
+          python3 extensions/bundle.py extensions/dist muse "$(crx_url jnakhhjmpmoohbjgfccbccfoifnmbdjd)"
+          python3 extensions/bundle.py extensions/dist ublock "$(crx_url cjpalhdlnbpafiamejdnhcphjbkeiagm)"
+          python3 extensions/bundle.py extensions/dist darkreader "$(crx_url eimadpbcbfnmbkopoojfekhnkhdbieeh)"
+          cp homepage.html extensions/dist/homepage.html
+          cat extensions/dist/bundled.json
+          ls -lh extensions/dist/
+
+      - name: Signing key (secret, atau buat baru terenkripsi pemilik)
+        env:
+          LOCAL_TEST_JKS: ${{ secrets.LOCAL_TEST_JKS }}
+          STORE_TEST_JKS: ${{ secrets.STORE_TEST_JKS }}
+        run: |
+          if [ -n "$STORE_TEST_JKS" ] && [ -n "$LOCAL_TEST_JKS" ]; then
+            echo "Pakai signing key dari repository secrets."
+            echo "LOCAL_TEST_JKS=$LOCAL_TEST_JKS" >> "$GITHUB_ENV"
+            echo "STORE_TEST_JKS=$STORE_TEST_JKS" >> "$GITHUB_ENV"
+          else
+            echo "Secret belum ada: buat signing key baru, salinan terenkripsi public-key pemilik diunggah sebagai aset rilis."
+            STORE_PASS=$(openssl rand -hex 16)
+            KEY_PASS=$(openssl rand -hex 16)
+            echo "::add-mask::$STORE_PASS"
+            echo "::add-mask::$KEY_PASS"
+            keytool -genkeypair -keystore luna-chromium.jks -alias luna-chromium \
+              -keyalg RSA -keysize 4096 -validity 10000 \
+              -storepass "$STORE_PASS" -keypass "$KEY_PASS" \
+              -dname "CN=Luna Browser Chromium, O=Luna, C=ID"
+            printf 'keyAlias=luna-chromium\nkeyPassword=%s\nstorePassword=%s\n' "$KEY_PASS" "$STORE_PASS" > local.properties
+            tar -cf luna-signing-key.tar luna-chromium.jks local.properties
+            openssl cms -encrypt -binary -aes-256-cbc -in luna-signing-key.tar \
+              -out luna-signing-key.enc -outform DER luna-signing-pub.pem
+            rm -f luna-signing-key.tar
+            echo "LOCAL_TEST_JKS=$(base64 -w0 local.properties)" >> "$GITHUB_ENV"
+            echo "STORE_TEST_JKS=$(base64 -w0 luna-chromium.jks)" >> "$GITHUB_ENV"
+            rm -f luna-chromium.jks local.properties
+          fi
+
+      - name: Build
+        run: |
+          echo "unix_time=$(date +%s)" >> "$GITHUB_ENV"
+          chmod +x build.sh common.sh patch.sh foss.sh res/icon.sh
+          ./build.sh
+
+      - name: Set
+        run: |
+          export VERSION=$(find chromium/src/out/release -name '*arm64-v8a.apk' | sed 's/.*\///;s/\-arm64-v8a.apk$//')
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          mv chromium/src/out/release/$VERSION-arm64-v8a.apk Luna-Browser-Chromium-$VERSION-${{ env.unix_time }}-arm64-v8a.apk
+          ls -lh Luna-Browser-Chromium-*.apk luna-signing-key.enc 2>/dev/null || ls -lh Luna-Browser-Chromium-*.apk
+          sha256sum Luna-Browser-Chromium-*.apk
+
+      - name: Publish
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.VERSION }}-luna.${{ env.unix_time }}
+          files: |
+            Luna-Browser-Chromium-${{ env.VERSION }}-${{ env.unix_time }}-arm64-v8a.apk
+            luna-signing-key.enc
+          fail_on_unmatched_files: false
+
+      - name: Attest
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: |
+            Luna-Browser-Chromium-${{ env.VERSION }}-${{ env.unix_time }}-arm64-v8a.apk
