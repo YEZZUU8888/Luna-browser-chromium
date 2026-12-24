@@ -32,6 +32,11 @@ path = os.path.join(folder, crx)
 # clients2.google.com menolak request tanpa UA Chrome (balas 400/XML, bukan
 # redirect .crx) — penyebab gagal bundle run pertama 24 Des 2026.
 url = url.replace("acceptformat=crx2,crx3", "acceptformat=crx3,crx2")
+# uBlock Origin MV2 (cjpalhdlnbpafiamejdnhcphjbkeiagm) sudah dicabut dari
+# Chrome Web Store: update service balas HTTP 204 kosong (terbukti tes kos
+# 25 Des 2026, itu akar gagal bundle). Penggantinya uBlock Origin Lite MV3.
+url = url.replace("cjpalhdlnbpafiamejdnhcphjbkeiagm",
+                  "ddkjiahejlhfcafbddmgiahcphecmpfh")
 headers = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
                   "AppleWebKit/537.36 (KHTML, like Gecko) "
