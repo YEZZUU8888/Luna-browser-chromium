@@ -15,9 +15,25 @@ def token():
     for k in ("GH_TOKEN", "GITHUB_TOKEN"):
         if os.environ.get(k):
             return os.environ[k]
-    out = subprocess.run(
-        ["git", "config", "--get", "http.https://github.com/.extraheader"],
-        capture_output=True, text=True).stdout.strip()
+    # checkout v5 menyimpan kredensial di file config terpisah (includeIf),
+    # jadi cari di semua config yang terbaca dari repo workspace.
+    out = ""
+    for args in (["git", "config", "--get", "http.https://github.com/.extraheader"],
+                 ["git", "-C", os.environ.get("GITHUB_WORKSPACE", "."),
+                  "config", "--get", "http.https://github.com/.extraheader"]):
+        out = subprocess.run(args, capture_output=True, text=True).stdout.strip()
+        if out:
+            break
+    if not out:
+        # file kredensial checkout: $RUNNER_TEMP/<uuid>/git-credentials-*.config
+        import glob
+        for f in glob.glob(os.path.join(os.environ.get("RUNNER_TEMP", "/tmp"),
+                                        "*", "git-credentials-*.config")):
+            r = subprocess.run(["git", "config", "-f", f, "--get",
+                                "http.https://github.com/.extraheader"],
+                               capture_output=True, text=True)
+            if r.stdout.strip():
+                out = r.stdout.strip(); break
     # format: AUTHORIZATION: basic <base64 x-access-token:TOKEN>
     if out:
         b64 = out.split()[-1]
@@ -28,6 +44,7 @@ def token():
 def gh_env():
     env = dict(os.environ)
     t = token()
+    print(f"::notice::token release {'ada' if t else 'TIDAK ADA'}", flush=True)
     if t:
         env["GH_TOKEN"] = t
     return env

@@ -53,7 +53,7 @@ set +e
 timeout --signal=TERM --kill-after=120 "${BUDGET}m" autoninja -C out/Default chrome_public_apk
 RC=$?
 set -e
-if command -v ccache >/dev/null; then ccache -s || true; fi
+if command -v ccache >/dev/null; then echo "::notice::ccache sesudah compile: $(ccache -s 2>/dev/null | tr '\n' ' ' | cut -c1-400)"; fi
 if [ "$RC" -eq 124 ] || [ "$RC" -eq 137 ]; then
   echo "::notice::compile belum selesai dalam ${BUDGET} menit, simpan ccache buat run berikutnya"
   python3 $SCRIPT_DIR/ccache_store.py save || echo "::error::simpan ccache gagal"
