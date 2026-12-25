@@ -16,11 +16,15 @@ git config --global user.email 'github-actions[bot]@users.noreply.github.com'
 
 # ccache: env dari workflow, fallback lokal.
 export CCACHE_DIR="${CCACHE_DIR:-$SCRIPT_DIR/.ccache}"
-export CCACHE_MAXSIZE="${CCACHE_MAXSIZE:-5G}"
+# Cacheable beneran bakal GB-an, 5G risiko evict objek awal.
+export CCACHE_MAXSIZE=8G
 export CCACHE_COMPRESS="${CCACHE_COMPRESS:-true}"
 # Attempt 2: 80,76% panggilan uncacheable. pch_defines+time_macros standar
 # Chromium/PCH, dipaksa (env workflow tidak boleh menimpa diam-diam).
-export CCACHE_SLOPPINESS="file_macro,time_macro,time_macros,pch_defines,include_file_ctime,include_file_mtime,locale"
+# Attempt 3 bukti: uncacheable 82,78% = Clang modules Chromium 159.
+# Manual ccache: sloppiness modules + direct mode + depend mode.
+export CCACHE_SLOPPINESS="file_macro,time_macro,time_macros,pch_defines,include_file_ctime,include_file_mtime,locale,modules"
+export CCACHE_DEPEND=true
 export CCACHE_NOHASHDIR="${CCACHE_NOHASHDIR:-true}"
 export CCACHE_COMPILERCHECK="${CCACHE_COMPILERCHECK:-content}"
 export CCACHE_BASEDIR="${CCACHE_BASEDIR:-$SCRIPT_DIR}"
@@ -61,6 +65,7 @@ echo "::notice::progres ninja terakhir: $(grep -oE '\[[0-9]+/[0-9]+\]' /tmp/comp
 set -e
 if command -v ccache >/dev/null; then
   echo "::notice::ccache sesudah compile: $(ccache -s 2>/dev/null | tr '\n' ' ' | cut -c1-500)"
+  echo "::notice::ccache counters: $(ccache --print-stats 2>/dev/null | grep -iE 'uncacheable|unsupported|module|preprocess|link' | tr '\n' ' ' | cut -c1-900)"
   echo "::notice::ccache alasan uncacheable: $((ccache --show-stats --verbose 2>/dev/null || ccache -s -v 2>/dev/null) | grep -iE 'unsupported|precompiled|no input|linking|multiple source|too hard|disabled|error|cacheable|uncacheable' | tr '\n' ' ' | cut -c1-900)"
 fi
 if [ "$RC" -eq 124 ] || [ "$RC" -eq 137 ]; then
