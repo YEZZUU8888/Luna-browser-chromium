@@ -18,7 +18,9 @@ git config --global user.email 'github-actions[bot]@users.noreply.github.com'
 export CCACHE_DIR="${CCACHE_DIR:-$SCRIPT_DIR/.ccache}"
 export CCACHE_MAXSIZE="${CCACHE_MAXSIZE:-5G}"
 export CCACHE_COMPRESS="${CCACHE_COMPRESS:-true}"
-export CCACHE_SLOPPINESS="${CCACHE_SLOPPINESS:-file_macro,time_macro,include_file_ctime,include_file_mtime,locale}"
+# Attempt 2: 80,76% panggilan uncacheable. pch_defines+time_macros standar
+# Chromium/PCH, dipaksa (env workflow tidak boleh menimpa diam-diam).
+export CCACHE_SLOPPINESS="file_macro,time_macro,time_macros,pch_defines,include_file_ctime,include_file_mtime,locale"
 export CCACHE_NOHASHDIR="${CCACHE_NOHASHDIR:-true}"
 export CCACHE_COMPILERCHECK="${CCACHE_COMPILERCHECK:-content}"
 export CCACHE_BASEDIR="${CCACHE_BASEDIR:-$SCRIPT_DIR}"
@@ -47,13 +49,20 @@ cp $SCRIPT_DIR/args.gn out/Default/args.gn
 gn gen out/Default
 mkdir -p out/tmp out/release
 
-BUDGET="${COMPILE_BUDGET_MIN:-150}"
+# Attempt 2 bukti: setup 17m + compile 150m + simpan cache 0,07GB hitungan
+# detik, job cuma 172m dari batas 350m. Budget 270m: setup 17 + 270 +
+# simpan cache besar pun masih di bawah 350m, frontier per ronde hampir 2x.
+BUDGET=270
 echo "::notice::compile mulai $(date -u +%H:%M:%SZ), budget ${BUDGET} menit"
 set +e
-timeout --signal=TERM --kill-after=120 "${BUDGET}m" autoninja -C out/Default chrome_public_apk
-RC=$?
+timeout --signal=TERM --kill-after=120 "${BUDGET}m" autoninja -C out/Default chrome_public_apk 2>&1 | tee /tmp/compile.log
+RC=${PIPESTATUS[0]}
+echo "::notice::progres ninja terakhir: $(grep -oE '\[[0-9]+/[0-9]+\]' /tmp/compile.log | tail -1) rc=$RC"
 set -e
-if command -v ccache >/dev/null; then echo "::notice::ccache sesudah compile: $(ccache -s 2>/dev/null | tr '\n' ' ' | cut -c1-400)"; fi
+if command -v ccache >/dev/null; then
+  echo "::notice::ccache sesudah compile: $(ccache -s 2>/dev/null | tr '\n' ' ' | cut -c1-500)"
+  echo "::notice::ccache alasan uncacheable: $((ccache --show-stats --verbose 2>/dev/null || ccache -s -v 2>/dev/null) | grep -iE 'unsupported|precompiled|no input|linking|multiple source|too hard|disabled|error|cacheable|uncacheable' | tr '\n' ' ' | cut -c1-900)"
+fi
 if [ "$RC" -eq 124 ] || [ "$RC" -eq 137 ]; then
   echo "::notice::compile belum selesai dalam ${BUDGET} menit, simpan ccache buat run berikutnya"
   python3 $SCRIPT_DIR/ccache_store.py save || echo "::error::simpan ccache gagal"
