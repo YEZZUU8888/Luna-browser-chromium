@@ -83,12 +83,16 @@ def save():
         return 0
     with tempfile.TemporaryDirectory() as td:
         prefix = os.path.join(td, "ccache.tar.zst.part")
-        tar = subprocess.Popen(["tar", "--zstd", "-cf", "-", "-C", CCACHE_DIR, "."],
+        # ccache sudah terkompresi; zstd level 1 multi-thread biar kemas cepat.
+        tar = subprocess.Popen(["tar", "-cf", "-", "-C", CCACHE_DIR, "."],
                                stdout=subprocess.PIPE)
-        split = subprocess.run(["split", "-b", "1500M", "-d", "-a", "2", "-", prefix],
-                               stdin=tar.stdout)
-        tar.wait()
-        if tar.returncode != 0 or split.returncode != 0:
+        zstd = subprocess.Popen(["zstd", "-1", "-T0", "-q", "-c"],
+                                stdin=tar.stdout, stdout=subprocess.PIPE)
+        tar.stdout.close()
+        split = subprocess.run(["split", "-b", "900M", "-d", "-a", "2", "-", prefix],
+                               stdin=zstd.stdout)
+        zstd.wait(); tar.wait()
+        if tar.returncode != 0 or zstd.returncode != 0 or split.returncode != 0:
             print("::error::pengemasan ccache gagal")
             return 1
         parts = sorted(f for f in os.listdir(td) if f.startswith("ccache.tar.zst.part"))
@@ -100,13 +104,24 @@ def save():
                         h.update(chunk)
                 mf.write(f"{h.hexdigest()}  {p}\n")
         attempt = os.environ.get("ATTEMPT", "?")
+        total0 = sum(os.path.getsize(os.path.join(td, p)) for p in parts)
+        print(f"::notice::ccache dikemas {len(parts)} part, {total0/1e9:.2f} GB, unggah mulai", flush=True)
         run(["gh", "release", "delete", TAG, "-R", REPO, "--yes", "--cleanup-tag"])
         assets = [os.path.join(td, p) for p in parts] + [os.path.join(td, "manifest.sha256")]
-        r = run(["gh", "release", "create", TAG, "-R", REPO,
-                 "--title", "ccache antar-run (jangan diunduh)",
-                 "--notes", f"ccache sesudah attempt {attempt}, buat run berikutnya",
-                 "--prerelease"] + assets)
-        if r.returncode != 0:
+        r = None
+        for coba in range(1, 4):
+            r = run(["gh", "release", "create", TAG, "-R", REPO,
+                     "--title", "ccache antar-run (jangan diunduh)",
+                     "--notes", f"ccache sesudah attempt {attempt}, buat run berikutnya",
+                     "--prerelease"] + assets,
+                    capture_output=True, text=True)
+            if r.returncode == 0:
+                break
+            ekor = (r.stderr or r.stdout or "").strip().splitlines()
+            print(f"::error::unggah ccache percobaan {coba} gagal: {' | '.join(ekor[-3:])[:500]}", flush=True)
+            # release mungkin keburu tercipta sebagian; hapus sebelum coba lagi
+            run(["gh", "release", "delete", TAG, "-R", REPO, "--yes", "--cleanup-tag"])
+        if r is None or r.returncode != 0:
             print("::error::unggah ccache ke release gagal")
             return 1
         total = sum(os.path.getsize(os.path.join(td, p)) for p in parts)

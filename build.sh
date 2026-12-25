@@ -16,7 +16,7 @@ git config --global user.email 'github-actions[bot]@users.noreply.github.com'
 
 # ccache: env dari workflow, fallback lokal.
 export CCACHE_DIR="${CCACHE_DIR:-$SCRIPT_DIR/.ccache}"
-export CCACHE_MAXSIZE="${CCACHE_MAXSIZE:-7G}"
+export CCACHE_MAXSIZE="${CCACHE_MAXSIZE:-5G}"
 export CCACHE_COMPRESS="${CCACHE_COMPRESS:-true}"
 export CCACHE_SLOPPINESS="${CCACHE_SLOPPINESS:-file_macro,time_macro,include_file_ctime,include_file_mtime,locale}"
 export CCACHE_NOHASHDIR="${CCACHE_NOHASHDIR:-true}"
@@ -47,7 +47,7 @@ cp $SCRIPT_DIR/args.gn out/Default/args.gn
 gn gen out/Default
 mkdir -p out/tmp out/release
 
-BUDGET="${COMPILE_BUDGET_MIN:-180}"
+BUDGET="${COMPILE_BUDGET_MIN:-150}"
 echo "::notice::compile mulai $(date -u +%H:%M:%SZ), budget ${BUDGET} menit"
 set +e
 timeout --signal=TERM --kill-after=120 "${BUDGET}m" autoninja -C out/Default chrome_public_apk
