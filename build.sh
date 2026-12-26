@@ -64,6 +64,13 @@ mkdir -p out/tmp out/release
 # overhead sama = job 314m, margin 36m dari batas 350m buat restore/save
 # cache yang membesar. args.gn/sloppiness/compilercheck TIDAK diubah biar
 # hits cache attempt 4 tidak invalid.
+# Attempt 5 bukti (run #12, 40468ca): job 316,5m, compile 295m habis di
+# ninja 63134/65216=96,8% (attempt 4: 54,5%), hits 35985/84087=42,79%,
+# cache 1,9/8,0GB tersimpan 2 part 1.714.540.753 byte, belum ada APK.
+# Attempt 6 config DIBEKUKAN sama persis (args.gn, sloppiness,
+# compilercheck, clang modules, is_official_build, budget 295m) biar
+# 84087 cacheable attempt 5 jadi hits; sisa kerja utama 41746 panggilan
+# modul C++20 uncacheable + link chrome_public_apk.
 BUDGET=295
 echo "::notice::compile mulai $(date -u +%H:%M:%SZ), budget ${BUDGET} menit"
 set +e
