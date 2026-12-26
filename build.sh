@@ -19,6 +19,9 @@ export CCACHE_DIR="${CCACHE_DIR:-$SCRIPT_DIR/.ccache}"
 # Cacheable beneran bakal GB-an, 5G risiko evict objek awal.
 export CCACHE_MAXSIZE=8G
 export CCACHE_COMPRESS="${CCACHE_COMPRESS:-true}"
+# Attempt 5: level 1 cuma format simpan, tidak mengubah hash/hits,
+# hemat CPU simpan-pulih cache yang sekarang sudah 0,9 GB.
+export CCACHE_COMPRESSLEVEL=1
 # Attempt 2: 80,76% panggilan uncacheable. pch_defines+time_macros standar
 # Chromium/PCH, dipaksa (env workflow tidak boleh menimpa diam-diam).
 # Attempt 3 bukti: uncacheable 82,78% = Clang modules Chromium 159.
@@ -56,7 +59,12 @@ mkdir -p out/tmp out/release
 # Attempt 2 bukti: setup 17m + compile 150m + simpan cache 0,07GB hitungan
 # detik, job cuma 172m dari batas 350m. Budget 270m: setup 17 + 270 +
 # simpan cache besar pun masih di bawah 350m, frontier per ronde hampir 2x.
-BUDGET=270
+# Attempt 4 bukti: job total 289m (compile 270m + overhead 19m), ninja
+# 35513/65216=54,5%, ccache 0,9/8,0GB hits 24,13%. Attempt 5 budget 295m:
+# overhead sama = job 314m, margin 36m dari batas 350m buat restore/save
+# cache yang membesar. args.gn/sloppiness/compilercheck TIDAK diubah biar
+# hits cache attempt 4 tidak invalid.
+BUDGET=295
 echo "::notice::compile mulai $(date -u +%H:%M:%SZ), budget ${BUDGET} menit"
 set +e
 timeout --signal=TERM --kill-after=120 "${BUDGET}m" autoninja -C out/Default chrome_public_apk 2>&1 | tee /tmp/compile.log
